@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Skládačka</title>
+<meta name="claude:search" content="Klidná skládačka z fotek. Obrázek je rozdělený na zamíchané dílky, hráč je přesouvá prstem a dílky, které k sobě patří, se spojí do větších kusů. Tři obtížnosti, rozehraná hra se pamatuje. Puzzle, skládání obrázků.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f3ede2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #f3ede2;
+    --card: #fbf8f2;
+    --ink: #2b2620;
+    --soft: #6f665a;
+    --line: #dcd3c3;
+    --accent: #b5532f;
+    --ok: #4d7a4a;
+    --serif: "Fraunces", Georgia, "Times New Roman", serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--paper); color: var(--ink);
+    font-family: var(--sans); font-size: 18px; line-height: 1.4;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    overscroll-behavior: none;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  [hidden] { display: none !important; }
+
+  /* ---------- výběr obrázku ---------- */
+  #lock { max-width: 760px; margin: 0 auto; padding: 28vh 20px 0; }
+  #home { max-width: 760px; margin: 0 auto; padding: 28px 16px 48px; }
+  h1 { font-family: var(--serif); font-weight: 600; font-size: 40px; line-height: 1.05; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .lead { color: var(--soft); margin: 0 0 22px; max-width: 30em; }
+  .seg { display: flex; gap: 6px; background: #e8dfd0; border-radius: 16px; padding: 5px; margin-bottom: 22px; }
+  .seg button {
+    flex: 1; min-height: 52px; border: 0; border-radius: 12px; background: transparent;
+    font-weight: 600; color: var(--soft); line-height: 1.15; padding: 6px 4px;
+  }
+  .seg button small { display: block; font-weight: 400; font-size: 14px; }
+  .seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(60,40,10,.18); }
+  .grid { columns: 2; column-gap: 14px; }
+  @media (min-width: 640px) { .grid { columns: 3; } }
+  .pick {
+    position: relative; display: block; width: 100%; padding: 0; border: 0; background: var(--card);
+    border-radius: 14px; overflow: hidden; box-shadow: 0 1px 2px rgba(60,40,10,.16);
+    break-inside: avoid; margin: 0 0 14px;
+  }
+  .pick img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+  .pick:active { transform: scale(.98); }
+  .badge {
+    position: absolute; left: 8px; bottom: 8px; padding: 5px 11px; border-radius: 999px;
+    font-size: 15px; font-weight: 600; background: rgba(251,248,242,.94); color: var(--ink);
+  }
+  .badge.done { background: var(--ok); color: #fff; }
+
+  /* ---------- hra ---------- */
+  #game { height: 100%; display: flex; flex-direction: column; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+  .bar .status { flex: 1; text-align: center; color: var(--soft); font-size: 17px; }
+  .btn {
+    min-height: 52px; padding: 0 18px; border-radius: 14px; border: 1.5px solid var(--line);
+    background: var(--card); font-weight: 600; white-space: nowrap;
+  }
+  .btn:active { background: #efe7d9; }
+  .btn.main { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .btn.quiet { border-color: transparent; background: transparent; color: var(--soft); }
+  #stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 4px 10px; }
+  #board { position: relative; touch-action: none; }
+  .tile {
+    position: absolute; left: 0; top: 0; background-repeat: no-repeat; background-color: #e3dac9;
+    transition: transform .22s cubic-bezier(.2,.8,.3,1), clip-path .25s ease;
+    will-change: transform;
+  }
+  .notrans .tile, .tile.notrans { transition: none; }
+  .tile.flash { animation: flash .55s ease; }
+  @keyframes flash { 0% { filter: brightness(1.35) saturate(1.1); } 100% { filter: none; } }
+  #lift { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 5; filter: drop-shadow(0 10px 14px rgba(40,25,5,.42)); }
+  #peek {
+    position: absolute; inset: 0; z-index: 8; background-size: 100% 100%; border-radius: 8px;
+    opacity: 0; pointer-events: none; transition: opacity .25s ease;
+  }
+  #peek.on { opacity: 1; pointer-events: auto; }
+  #board.won .tile { transition: transform .22s, clip-path .6s ease; }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
+
+  #win {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--card);
+    border-radius: 22px 22px 0 0; padding: 22px 18px calc(20px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -8px 30px rgba(40,25,5,.22); text-align: center;
+    transform: translateY(110%); transition: transform .45s cubic-bezier(.2,.8,.3,1) .5s;
+  }
+  #win.on { transform: none; }
+  #win h2 { font-family: var(--serif); font-weight: 600; font-size: 30px; margin: 0 0 4px; }
+  #win p { margin: 0 0 16px; color: var(--soft); }
+  #win .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  #win .row .btn { flex: 1 1 150px; max-width: 260px; }
+  .bit { position: fixed; top: -20px; z-index: 15; width: 10px; height: 14px; border-radius: 3px; pointer-events: none; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(540deg); opacity: .9; } }
+  #help {
+    position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 9; width: max-content; max-width: 92%;
+    background: rgba(43,38,32,.9); color: #fff; padding: 10px 16px; border-radius: 14px; font-size: 16px; text-align: center;
+    pointer-events: none; transition: opacity .4s;
+  }
+</style>
+</head>
+<body>
+
+<main id="home">
+  <h1>Skládačka</h1>
+  <p class="lead">Vyber si obrázek. Dílky posouvej prstem. Když se potkají ty, které k sobě patří, spojí se a dál se hýbou spolu.</p>
+  <div class="seg" id="seg" role="group" aria-label="Obtížnost">
+    <button type="button" data-d="0">Lehká<small>pár dílků</small></button>
+    <button type="button" data-d="1">Střední<small>víc dílků</small></button>
+    <button type="button" data-d="2">Těžká<small>hodně dílků</small></button>
+  </div>
+  <div class="grid" id="grid"></div>
+</main>
+
+<main id="lock" hidden>
+  <h1>Skládačka</h1>
+  <p class="lead">Tahle hra je jen pro rodinu. Otevři ji prosím odkazem, který jsi dostala ve zprávě.</p>
+</main>
+
+<section id="game" hidden>
+  <div class="bar">
+    <button type="button" class="btn" id="back">‹ Zpět</button>
+    <div class="status" id="status"></div>
+    <button type="button" class="btn" id="peekBtn">Nápověda</button>
+  </div>
+  <div id="stage">
+    <div id="board">
+      <div id="lift"></div>
+      <div id="peek"></div>
+      <div id="help" hidden>Chyť dílek a přetáhni ho jinam</div>
+    </div>
+  </div>
+  <div class="foot">
+    <button type="button" class="btn quiet" id="again">Zamíchat znovu</button>
+    <div class="status" id="diffName"></div>
+  </div>
+</section>
+
+<div id="win">
+  <h2>Složeno!</h2>
+  <p id="winText">Krásná práce.</p>
+  <div class="row">
+    <button type="button" class="btn" id="winHome">Vybrat jiný</button>
+    <button type="button" class="btn main" id="winNext">Další obrázek</button>
+  </div>
+</div>
+
+<script src="photos.js"></script>
+<script>
+'use strict';
+// PHOTOS comes from photos.js: [{ id, src, w, h }]
+const PHOTOS = window.PHOTOS || [];
+const DIFFS = [{ name: 'Lehká', short: 3 }, { name: 'Střední', short: 4 }, { name: 'Těžká', short: 5 }];
+const KEY = 'skladacka-v1';
+const GAP = 1.5, RADIUS = 7;
+
+/* ---------- uložení ---------- */
+// store = { diff, cur: {photo, diff} | null, games: { "<photo>|<diff>": { order: [...], done: bool } } }
+let store = { diff: 0, cur: null, games: {} };
+function load(extra) {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.games) store = s; } catch (e) {}
+  if (extra && extra.games && !Object.keys(store.games).length) store = extra;
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
+}
+const $ = id => document.getElementById(id);
+
+/* ---------- zamčené fotky (verze pro veřejný hosting) ---------- */
+// When photos.js sets PHOTOS_ENC, the photo files are AES-GCM encrypted (12 byte IV + data).
+// The key travels only in the link (#k=...) and is remembered on this device.
+const ENC = !!window.PHOTOS_ENC, KEY_STORE = 'skladacka-klic';
+let cryptoKey = null;
+const urlCache = {};
+async function loadKey() {
+  if (!ENC) return true;
+  let k = (location.hash.match(/k=([A-Za-z0-9_-]{20,})/) || [])[1];
+  try { if (k) localStorage.setItem(KEY_STORE, k); else k = localStorage.getItem(KEY_STORE); } catch (e) {}
+  if (!k || !window.crypto || !crypto.subtle) return false;
+  try {
+    const raw = Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    cryptoKey = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
+    if (PHOTOS[0]) await urlFor(PHOTOS[0].thumb); // proves the key fits
+    return true;
+  } catch (e) { cryptoKey = null; return false; }
+}
+function urlFor(path) {
+  if (!ENC) return Promise.resolve(path);
+  if (!urlCache[path]) urlCache[path] = fetch(path).then(r => { if (!r.ok) throw new Error('fetch'); return r.arrayBuffer(); })
+    .then(buf => crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12) }, cryptoKey, buf.slice(12)))
+    .then(plain => URL.createObjectURL(new Blob([plain], { type: 'image/jpeg' })));
+  return urlCache[path];
+}
+
+/* ---------- pravidla (bez DOM) ---------- */
+function gridFor(photo, diff) {
+  const s = DIFFS[diff].short;
+  const ratio = Math.max(photo.w, photo.h) / Math.min(photo.w, photo.h);
+  const long = Math.max(s, Math.floor(s * ratio + 0.4)); // 3:2 photo: 4x3, 6x4, 7x5
+  return photo.w >= photo.h ? { cols: long, rows: s } : { cols: s, rows: long };
+}
+// order[pos] = tile id; tile id = its home position
+function groupsOf(order, cols, rows) {
+  const n = cols * rows, parent = Array.from({ length: n }, (_, i) => i);
+  const find = x => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+  for (let p = 0; p < n; p++) {
+    const t = order[p], c = p % cols, tc = t % cols;
+    if (c < cols - 1 && tc < cols - 1 && order[p + 1] === t + 1) parent[find(p)] = find(p + 1);
+    if (p + cols < n && order[p + cols] === t + cols) parent[find(p)] = find(p + cols);
+  }
+  const g = new Array(n);
+  for (let p = 0; p < n; p++) g[p] = find(p);
+  return g; // g[pos] = group label
+}
+function countGroups(g) { return new Set(g).size; }
+function shuffled(cols, rows) {
+  const n = cols * rows;
+  let best = null, bestCount = -1;
+  for (let k = 0; k < 60; k++) {
+    const o = Array.from({ length: n }, (_, i) => i);
+    for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; }
+    const cnt = countGroups(groupsOf(o, cols, rows));
+    if (cnt > bestCount) { best = o; bestCount = cnt; }
+    if (cnt === n) break;
+  }
+  return best;
+}
+// Move the group standing on `cells` by (dr, dc). Pieces in the way hop back along the
+// same direction into the places the group left, so nothing is ever lost or stacked.
+function moveGroup(order, cols, rows, cells, dr, dc) {
+  const inG = new Set(cells), target = new Set();
+  for (const p of cells) {
+    const r = Math.floor(p / cols) + dr, c = p % cols + dc;
+    if (r < 0 || r >= rows || c < 0 || c >= cols) return null;
+    target.add(r * cols + c);
+  }
+  const next = order.slice(), step = dr * cols + dc;
+  for (const p of cells) next[p + step] = order[p];
+  for (const p of target) {
+    if (inG.has(p)) continue;
+    let q = p - step;
+    while (target.has(q)) q -= step;
+    next[q] = order[p];
+  }
+  return next;
+}
+
+/* ---------- výběr ---------- */
+function gameKey(photoId, diff) { return photoId + '|' + diff; }
+function renderHome() {
+  $('game').hidden = true; $('home').hidden = false; $('win').classList.remove('on');
+  document.querySelectorAll('#seg button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.d === store.diff)));
+  const grid = $('grid'); grid.textContent = '';
+  for (const ph of PHOTOS) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pick';
+    const img = document.createElement('img'); img.alt = 'Obrázek'; img.loading = 'lazy';
+    urlFor(ph.thumb || ph.src).then(u => { img.src = u; });
+    b.style.aspectRatio = ph.w + ' / ' + ph.h;
+    b.appendChild(img);
+    const g = store.games[gameKey(ph.id, store.diff)];
+    if (g) {
+      const s = document.createElement('span');
+      s.className = 'badge' + (g.done ? ' done' : '');
+      s.textContent = g.done ? '✓ Složeno' : 'Rozehráno';
+      b.appendChild(s);
+    }
+    b.addEventListener('click', () => openGame(ph.id, store.diff));
+    grid.appendChild(b);
+  }
+  store.cur = null; save();
+  window.scrollTo(0, 0);
+}
+$('seg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  store.diff = +b.dataset.d; save(); renderHome();
+});
+
+/* ---------- hra ---------- */
+let G = null; // { photo, diff, cols, rows, order, groups, tiles: [el by tile id], cw, ch }
+function openGame(photoId, diff, fresh) {
+  const photo = PHOTOS.find(p => p.id === photoId);
+  if (!photo) return renderHome();
+  const { cols, rows } = gridFor(photo, diff);
+  const k = gameKey(photoId, diff);
+  let g = store.games[k];
+  if (fresh || !g || g.done || !Array.isArray(g.order) || g.order.length !== cols * rows) {
+    g = store.games[k] = { order: shuffled(cols, rows), done: false, moved: false };
+  }
+  store.cur = { photo: photoId, diff }; save();
+  $('home').hidden = true; $('game').hidden = false; $('win').classList.remove('on');
+  $('diffName').textContent = DIFFS[diff].name;
+  const board = $('board');
+  board.classList.remove('won');
+  board.querySelectorAll('.tile').forEach(t => t.remove());
+  G = { photo, diff, cols, rows, order: g.order.slice(), tiles: [], cw: 0, ch: 0, rec: g };
+  for (let t = 0; t < cols * rows; t++) {
+    const el = document.createElement('div');
+    el.className = 'tile'; el.dataset.t = t;
+    board.appendChild(el); G.tiles.push(el);
+  }
+  const mine = G;
+  urlFor(photo.src).then(u => {
+    if (G !== mine) return;
+    for (const el of G.tiles) el.style.backgroundImage = 'url("' + u + '")';
+    $('peek').style.backgroundImage = 'url("' + u + '")';
+  });
+  $('peek').classList.remove('on');
+  $('help').hidden = !!g.moved; $('help').style.opacity = 1;
+  resetAgain();
+  layout(true);
+}
+function layout(instant) {
+  if (!G) return;
+  const stage = $('stage'), board = $('board');
+  const aw = Math.min(stage.clientWidth - 20, 900), ah = stage.clientHeight - 8;
+  const scale = Math.min(aw / G.photo.w, ah / G.photo.h);
+  G.cw = Math.max(20, Math.floor(G.photo.w * scale / G.cols));
+  G.ch = Math.max(20, Math.floor(G.photo.h * scale / G.rows));
+  const W = G.cw * G.cols, H = G.ch * G.rows;
+  board.style.width = W + 'px'; board.style.height = H + 'px';
+  for (let t = 0; t < G.tiles.length; t++) {
+    const el = G.tiles[t];
+    el.style.width = G.cw + 'px'; el.style.height = G.ch + 'px';
+    el.style.backgroundSize = W + 'px ' + H + 'px';
+    el.style.backgroundPosition = (-(t % G.cols) * G.cw) + 'px ' + (-Math.floor(t / G.cols) * G.ch) + 'px';
+  }
+  if (instant) { board.classList.add('notrans'); }
+  paint();
+  if (instant) { void board.offsetWidth; board.classList.remove('notrans'); }
+}
+// place every tile and trim its edges: a seam where two pieces are joined disappears
+function paint(flashFrom) {
+  const { cols, rows, order, cw, ch } = G;
+  const groups = G.groups = groupsOf(order, cols, rows);
+  const size = {};
+  for (const l of groups) size[l] = (size[l] || 0) + 1;
+  const left = countGroups(groups), won = left === 1;
+  for (let p = 0; p < order.length; p++) {
+    const el = G.tiles[order[p]], r = Math.floor(p / cols), c = p % cols, l = groups[p];
+    el.dataset.p = p;
+    el.style.transform = 'translate(' + c * cw + 'px,' + r * ch + 'px)';
+    const up = r > 0 && groups[p - cols] === l, dn = r < rows - 1 && groups[p + cols] === l;
+    const lf = c > 0 && groups[p - 1] === l, rt = c < cols - 1 && groups[p + 1] === l;
+    const g = won ? 0 : GAP, R = won ? 0 : RADIUS;
+    el.style.clipPath = 'inset(' + (up ? 0 : g) + 'px ' + (rt ? 0 : g) + 'px ' + (dn ? 0 : g) + 'px ' + (lf ? 0 : g) + 'px round ' +
+      (!up && !lf ? R : 0) + 'px ' + (!up && !rt ? R : 0) + 'px ' + (!dn && !rt ? R : 0) + 'px ' + (!dn && !lf ? R : 0) + 'px)';
+    if (flashFrom && size[l] > (flashFrom[order[p]] || 1)) {
+      el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+    }
+  }
+  $('status').textContent = won ? '' : left === 2 ? 'Zbývají 2 kusy' : 'Zbývá ' + left + (left < 5 ? ' kusy' : ' kusů');
+  return won;
+}
+function sizesByTile() {
+  const size = {}, out = {};
+  for (const l of G.groups) size[l] = (size[l] || 0) + 1;
+  for (let p = 0; p < G.order.length; p++) out[G.order[p]] = size[G.groups[p]];
+  return out;
+}
+
+/* ---------- tažení ---------- */
+let drag = null;
+const board = $('board'), lift = $('lift');
+board.addEventListener('pointerdown', e => {
+  if (drag || !G || G.rec.done) return;
+  // pick the cell under the finger from coordinates, so a touch on a seam still grabs a piece
+  const box = board.getBoundingClientRect();
+  const pc = Math.floor((e.clientX - box.left) / G.cw), pr = Math.floor((e.clientY - box.top) / G.ch);
+  if (pc < 0 || pc >= G.cols || pr < 0 || pr >= G.rows || $('peek').classList.contains('on')) return;
+  e.preventDefault();
+  const p = pr * G.cols + pc, label = G.groups[p];
+  const cells = []; for (let i = 0; i < G.groups.length; i++) if (G.groups[i] === label) cells.push(i);
+  let minR = 1e9, maxR = -1, minC = 1e9, maxC = -1;
+  for (const q of cells) { const r = Math.floor(q / G.cols), c = q % G.cols; minR = Math.min(minR, r); maxR = Math.max(maxR, r); minC = Math.min(minC, c); maxC = Math.max(maxC, c); }
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, cells,
+    lim: { r0: -minR, r1: G.rows - 1 - maxR, c0: -minC, c1: G.cols - 1 - maxC } };
+  try { board.setPointerCapture(e.pointerId); } catch (err) {}
+  lift.style.transform = 'translate(0,0)';
+  for (const q of cells) lift.appendChild(G.tiles[G.order[q]]);
+  $('help').style.opacity = 0;
+});
+board.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const L = drag.lim, pad = 0.35;
+  drag.dx = Math.max((L.c0 - pad) * G.cw, Math.min((L.c1 + pad) * G.cw, e.clientX - drag.x));
+  drag.dy = Math.max((L.r0 - pad) * G.ch, Math.min((L.r1 + pad) * G.ch, e.clientY - drag.y));
+  lift.style.transform = 'translate(' + drag.dx + 'px,' + drag.dy + 'px)';
+});
+function endDrag(e, cancel) {
+  if (!drag || (e && e.pointerId !== drag.id)) return;
+  const d = drag; drag = null;
+  const L = d.lim;
+  const dc = cancel ? 0 : Math.max(L.c0, Math.min(L.c1, Math.round(d.dx / G.cw)));
+  const dr = cancel ? 0 : Math.max(L.r0, Math.min(L.r1, Math.round(d.dy / G.ch)));
+  // hand the lifted pieces back to the board exactly where the finger left them
+  for (const q of d.cells) {
+    const el = G.tiles[G.order[q]], r = Math.floor(q / G.cols), c = q % G.cols;
+    el.classList.add('notrans');
+    el.style.transform = 'translate(' + (c * G.cw + d.dx) + 'px,' + (r * G.ch + d.dy) + 'px)';
+    board.insertBefore(el, lift);
+  }
+  void board.offsetWidth;
+  for (const q of d.cells) G.tiles[G.order[q]].classList.remove('notrans');
+  const before = sizesByTile();
+  let moved = false;
+  if (dr || dc) {
+    const next = moveGroup(G.order, G.cols, G.rows, d.cells, dr, dc);
+    if (next) { G.order = next; moved = true; }
+  }
+  const won = paint(moved ? before : null);
+  if (moved) {
+    G.rec.order = G.order.slice(); G.rec.moved = true; $('help').hidden = true;
+    const grew = Object.keys(before).some(t => sizesByTile()[t] > before[t]);
+    if (grew) { try { navigator.vibrate && navigator.vibrate(12); } catch (err) {} }
+    if (won) finish();
+    save();
+  }
+}
+board.addEventListener('pointerup', e => endDrag(e, false));
+board.addEventListener('pointercancel', e => endDrag(e, true));
+board.addEventListener('contextmenu', e => e.preventDefault());
+
+/* ---------- konec hry ---------- */
+function finish() {
+  G.rec.done = true;
+  board.classList.add('won');
+  const total = PHOTOS.length, done = PHOTOS.filter(p => { const g = store.games[gameKey(p.id, G.diff)]; return g && g.done; }).length;
+  $('winText').textContent = done >= total ? 'Máš složené všechny obrázky v téhle obtížnosti.' : 'Krásná práce. Složeno ' + done + ' z ' + total + '.';
+  $('winNext').hidden = !nextPhoto();
+  $('win').classList.add('on');
+  confetti();
+}
+function nextPhoto() {
+  const i = PHOTOS.findIndex(p => p.id === G.photo.id);
+  for (let k = 1; k < PHOTOS.length; k++) {
+    const p = PHOTOS[(i + k) % PHOTOS.length], g = store.games[gameKey(p.id, G.diff)];
+    if (!g || !g.done) return p;
+  }
+  return null;
+}
+function confetti() {
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const colors = ['#b5532f', '#e2a23b', '#4d7a4a', '#d98c8c', '#5b7f9c', '#f1d9a0'];
+  for (let i = 0; i < 36; i++) {
+    const b = document.createElement('i'); b.className = 'bit';
+    b.style.left = (Math.random() * 100) + 'vw';
+    b.style.background = colors[i % colors.length];
+    b.style.animationDuration = (2.2 + Math.random() * 1.8) + 's';
+    b.style.animationDelay = (Math.random() * 0.7) + 's';
+    document.body.appendChild(b);
+    setTimeout(() => b.remove(), 5200);
+  }
+}
+
+/* ---------- tlačítka ---------- */
+$('back').addEventListener('click', renderHome);
+$('winHome').addEventListener('click', renderHome);
+$('winNext').addEventListener('click', () => { const p = nextPhoto(); p ? openGame(p.id, G.diff) : renderHome(); });
+let peekTimer = 0;
+function peek(on) {
+  clearTimeout(peekTimer);
+  $('peek').classList.toggle('on', on);
+  $('peekBtn').textContent = on ? 'Skrýt' : 'Nápověda';
+  if (on) peekTimer = setTimeout(() => peek(false), 4000);
+}
+$('peekBtn').addEventListener('click', () => peek(!$('peek').classList.contains('on')));
+$('peek').addEventListener('click', () => peek(false));
+let againArmed = 0;
+function resetAgain() { clearTimeout(againArmed); againArmed = 0; $('again').textContent = 'Zamíchat znovu'; }
+$('again').addEventListener('click', () => {
+  if (!againArmed) {
+    $('again').textContent = 'Opravdu zamíchat? Ťukni znovu';
+    againArmed = setTimeout(resetAgain, 3500);
+  } else { $('win').classList.remove('on'); openGame(G.photo.id, G.diff, true); }
+});
+let rz = 0;
+window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!$('game').hidden && !drag) layout(true); }, 80); });
+
+/* ---------- start ---------- */
+async function start(data) {
+  if (!(await loadKey())) { $('home').hidden = true; $('lock').hidden = false; return; }
+  load(data);
+  if (store.diff == null || !DIFFS[store.diff]) store.diff = 0;
+  const c = store.cur;
+  if (c && PHOTOS.some(p => p.id === c.photo) && store.games[gameKey(c.photo, c.diff)] && !store.games[gameKey(c.photo, c.diff)].done) openGame(c.photo, c.diff);
+  else renderHome();
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => store);
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+</script>
+</body>
+</html>
