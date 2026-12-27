@@ -170,6 +170,13 @@ let store = { diff: 0, cur: null, games: {} };
 function load(extra) {
   try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.games) store = s; } catch (e) {}
   if (extra && extra.games && !Object.keys(store.games).length) store = extra;
+  // older saves used ids with an order prefix ("01-kal27-032"); drop it so they still match
+  const fix = id => String(id).replace(/^\d+-/, '');
+  for (const k of Object.keys(store.games)) {
+    const nk = fix(k);
+    if (nk !== k) { if (!store.games[nk]) store.games[nk] = store.games[k]; delete store.games[k]; }
+  }
+  if (store.cur && store.cur.photo) store.cur.photo = fix(store.cur.photo);
 }
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {}
